@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kajbondhu</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;700&display=swap" rel="stylesheet">
+<style>:root{--teal:#0f4c5c;--jute:#f2b134;--red:#b52e4e;--bg:#f4f7f6;--ink:#15282d}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 'Hind Siliguri',sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:12px 5%;background:var(--teal)}
+a{color:var(--teal)}
+header a{color:#fff;text-decoration:none;margin-right:14px}
+.logo{font-size:1.5rem;font-weight:700}
+main{max-width:960px;margin:auto;padding:24px 5%}
+.hero{background:var(--jute);padding:40px 24px;border-radius:4px 48px 4px 4px}
+h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.3;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:#fff;border-left:6px solid var(--teal);padding:16px}
+.card h3{margin:0}
+input,select,textarea,button,.btn{font:inherit;padding:10px 14px;border:1px solid #b9c9c8;border-radius:6px}
+input,select,textarea{width:100%;margin:6px 0;background:#fff}
+button,.btn{background:var(--red);color:#fff;border:0;cursor:pointer;text-decoration:none;display:inline-block}
+:focus-visible{outline:3px solid var(--jute)}
+form{max-width:440px}
+#toast{position:fixed;bottom:16px;left:5%;right:5%;margin:auto;max-width:360px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;display:none}
+</style>
+</head>
+<body>
+<header><a class="logo" href="#home">Kajbondhu</a><nav id="nav"></nav></header>
+<main id="view">Loading…</main>
+<div id="toast" role="status"></div>
+<script>// Demo: data lives in localStorage. Use Flask + a database in a real project.
+const get=(k,d)=>JSON.parse(localStorage.getItem(k))??d, set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const $=s=>document.querySelector(s);
+let base=[];
+const jobs=()=>[...get('posted',[]),...base], user=()=>get('user',null), apps=()=>get('apps',[]);
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)}
+const card=j=>`<article class="card"><h3>${esc(j.title)}</h3><p>${esc(j.business)}, ${esc(j.area)}<br><b>৳${Number(j.salary).toLocaleString('en-BD')}</b> per month, ${esc(j.type)}</p><a class="btn" href="#job/${j.id}">View details</a></article>`;
+
+const pages={
+home(){
+ const areas=[...new Set(jobs().map(j=>j.area))];
+ return `<section class="hero"><h1>Local jobs for local talent</h1><p>Connecting small businesses directly with skilled people.</p><a class="btn" href="#register">Create account</a></section>
+ <h2>Find jobs</h2><input id="q" placeholder="Search by job, skill or business"><select id="area"><option value="">All areas</option>${areas.map(a=>`<option>${esc(a)}</option>`).join('')}</select><div class="grid" id="list"></div>`},
+job(id){
+ const j=jobs().find(x=>x.id==id); if(!j) return '<p>Job not found. <a href="#home">See all jobs</a></p>';
+ return `<h1>${esc(j.title)}</h1>${card(j).replace(/<a.*<\/a>/,'')}<h2>Job description</h2><p>${esc(j.desc)}</p><h2>Requirements</h2><p>${esc(j.skills)}</p>
+ <form data-act="apply" data-id="${j.id}"><textarea name="note" required placeholder="Briefly describe your experience"></textarea><button>Apply</button></form>`},
+login:()=>`<h1>Log in</h1><form data-act="login"><input name="email" type="email" required placeholder="Email"><input name="pass" type="password" required placeholder="Password"><button>Log in</button></form>`,
+register:()=>`<h1>Register</h1><form data-act="register"><input name="name" required placeholder="Your name or business name"><input name="email" type="email" required placeholder="Email"><input name="pass" type="password" required minlength="6" placeholder="Password (demo only, not a real one)"><select name="role"><option value="worker">I am looking for work</option><option value="business">I am hiring</option></select><button>Create account</button></form>`,
+dashboard(){
+ const u=user(); if(!u) return pages.login();
+ if(u.role==='worker'){const mine=apps().filter(a=>a.email===u.email);
+  return `<h1>Welcome, ${esc(u.name)}</h1><h2>My applications (${mine.length})</h2>${mine.map(a=>`<p class="card">${esc(a.title)}: <b>${a.status}</b></p>`).join('')||'<p>No applications yet. <a href="#home">Find jobs</a></p>'}`}
+ const posted=get('posted',[]).filter(j=>j.owner===u.email);
+ return `<h1>${esc(u.name)}</h1><h2>Post a new job</h2><form data-act="post"><input name="title" required placeholder="Job title"><input name="area" required placeholder="Area"><input name="salary" type="number" min="1" required placeholder="Monthly salary (৳)"><select name="type"><option>Full time</option><option>Part time</option><option>Contract</option></select><textarea name="desc" required placeholder="Job description"></textarea><input name="skills" required placeholder="Required skills"><button>Post job</button></form>
+ <h2>My jobs and applicants</h2>${posted.map(j=>`<div class="card"><h3>${esc(j.title)}</h3>${apps().filter(a=>a.job===j.id).map(a=>`<p>${esc(a.name)} (${esc(a.email)}): ${esc(a.note)}<br><b>${a.status}</b> <button data-status="Accepted" data-app="${a.id}">Accept</button> <button data-status="Rejected" data-app="${a.id}">Reject</button></p>`).join('')||'<p>No applicants yet.</p>'}</div>`).join('')||'<p>Post your first job using the form above.</p>'}`}
+};
+
+function render(){
+ const [p,id]=(location.hash.slice(1)||'home').split('/');
+ $('#nav').innerHTML='<a href="#home">Home</a>'+(user()?'<a href="#dashboard">Dashboard</a><a href="#home" id="out">Log out</a>':'<a href="#login">Log in</a><a href="#register">Register</a>');
+ $('#view').innerHTML=(pages[p]||pages.home)(id);
+ if($('#list')){const f=()=>{const q=$('#q').value.toLowerCase(),a=$('#area').value;$('#list').innerHTML=jobs().filter(j=>(!a||j.area===a)&&[j.title,j.business,j.skills].join(' ').toLowerCase().includes(q)).map(card).join('')||'<p>No results. Try another search.</p>'};$('#q').oninput=$('#area').onchange=f;f()}
+}
+
+document.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),act=f.dataset.act,users=get('users',[]),u=user();
+ if(act==='register'){if(users.some(x=>x.email===d.email))return toast('This email already has an account. Please log in.');set('users',[...users,d]);set('user',d);location.hash='dashboard'}
+ if(act==='login'){const x=users.find(x=>x.email===d.email&&x.pass===d.pass);if(!x)return toast('Email or password does not match.');set('user',x);location.hash='dashboard'}
+ if(act==='apply'){if(!u){toast('Log in to apply.');location.hash='login';return}
+  if(u.role!=='worker')return toast('Apply from a worker account.');
+  const j=jobs().find(x=>x.id==f.dataset.id);if(apps().some(a=>a.job===j.id&&a.email===u.email))return toast('You already applied.');
+  set('apps',[...apps(),{id:Date.now(),job:j.id,title:j.title,email:u.email,name:u.name,note:d.note,status:'Pending'}]);toast('Application submitted.');location.hash='dashboard'}
+ if(act==='post'){set('posted',[{...d,id:Date.now(),business:u.name,owner:u.email},...get('posted',[])]);toast('Job posted.');render()}
+});
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.id==='out'){localStorage.removeItem('user');setTimeout(render)}
+ if(t.dataset.app){set('apps',apps().map(a=>a.id==t.dataset.app?{...a,status:t.dataset.status}:a));render()}
+});
+addEventListener('hashchange',render);
+base=[
+ {
+  "id": 1,
+  "title": "Shop Sales Assistant",
+  "business": "Rahim Fashion House",
+  "area": "Narayanganj",
+  "category": "Sales",
+  "salary": 12000,
+  "type": "Full time",
+  "desc": "Show clothes to customers and keep accounts.",
+  "skills": "Polite manner, basic math"
+ },
+ {
+  "id": 2,
+  "title": "Delivery Rider",
+  "business": "Ghorer Bazar",
+  "area": "Dhaka",
+  "category": "Delivery",
+  "salary": 16000,
+  "type": "Full time",
+  "desc": "Deliver groceries around Mirpur.",
+  "skills": "Bicycle or motorbike, knows the area"
+ },
+ {
+  "id": 3,
+  "title": "Tailor",
+  "business": "Sui-Suta Tailors",
+  "area": "Narayanganj",
+  "category": "Tailoring",
+  "salary": 15000,
+  "type": "Full time",
+  "desc": "Stitch salwar kameez and blouses.",
+  "skills": "2 years of experience"
+ },
+ {
+  "id": 4,
+  "title": "Electrician",
+  "business": "Alo Electric",
+  "area": "Gazipur",
+  "category": "Technical",
+  "salary": 18000,
+  "type": "Contract",
+  "desc": "Repair home and shop wiring.",
+  "skills": "Safety knowledge, 1 year of experience"
+ },
+ {
+  "id": 5,
+  "title": "Facebook Page Manager",
+  "business": "Chattola Pitha Ghor",
+  "area": "Chattogram",
+  "category": "Digital",
+  "salary": 8000,
+  "type": "Part time",
+  "desc": "Post photos and reply to orders.",
+  "skills": "Phone photography, Bangla writing"
+ },
+ {
+  "id": 6,
+  "title": "Cooking Assistant",
+  "business": "Padma Catering",
+  "area": "Rajshahi",
+  "category": "Cooking",
+  "salary": 11000,
+  "type": "Part time",
+  "desc": "Help cook for events.",
+  "skills": "Cleanliness, available on holidays"
+ }
+];
+render();
+</script>
+</body>
+</html>
